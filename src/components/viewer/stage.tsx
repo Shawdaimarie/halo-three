@@ -33,10 +33,10 @@ export default function Stage() {
       shadows
       dpr={[1, 1.75]}
       camera={{ position: [HOME_POS.x, HOME_POS.y, HOME_POS.z], fov: 32, near: 0.08, far: 40 }}
-      gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+      gl={{ antialias: true, alpha: false, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.05;
+        gl.toneMapping = THREE.NoToneMapping;
+        gl.outputColorSpace = THREE.SRGBColorSpace;
         gl.setClearColor("#121418");
       }}
     >
@@ -182,22 +182,25 @@ function CameraDriver({
     onScripted(true);
   }, [zoomNonce, zoomDir, anim, camera, controlsRef, onScripted]);
 
-  useFrame((_, raw) => {
+  useFrame((state, raw) => {
     const controls = controlsRef.current;
     const current = anim.current;
-    if (!controls || !current) return;
-    const delta = Math.min(raw, 0.1);
-    const t = 1 - Math.exp(-6.5 * delta);
-    camera.position.lerp(current.pos, t);
-    controls.target.lerp(current.target, t);
-    camera.lookAt(controls.target);
-    if (camera.position.distanceTo(current.pos) < 0.012 && controls.target.distanceTo(current.target) < 0.012) {
-      camera.position.copy(current.pos);
-      controls.target.copy(current.target);
+    if (controls && current) {
+      const delta = Math.min(raw, 0.1);
+      const t = 1 - Math.exp(-6.5 * delta);
+      camera.position.lerp(current.pos, t);
+      controls.target.lerp(current.target, t);
       camera.lookAt(controls.target);
-      anim.current = null;
-      onScripted(false);
+      if (camera.position.distanceTo(current.pos) < 0.012 && controls.target.distanceTo(current.target) < 0.012) {
+        camera.position.copy(current.pos);
+        controls.target.copy(current.target);
+        camera.lookAt(controls.target);
+        anim.current = null;
+        onScripted(false);
+      }
     }
+    // A positive useFrame priority skips R3F's own render, so this frame has to draw.
+    state.gl.render(state.scene, state.camera);
   }, 1);
 
   return null;

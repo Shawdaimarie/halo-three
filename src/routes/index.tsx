@@ -1,9 +1,10 @@
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Slider from "@radix-ui/react-slider";
 import { Minus, Pause, Plus, RotateCcw, RotateCw } from "lucide-react";
 import { FINISH_LIST, FINISHES, KELVIN_LIST, useViewer, type FinishId, type KelvinId } from "@/lib/viewer-store";
-import Stage from "@/components/viewer/stage";
+
+const Stage = lazy(() => import("@/components/viewer/stage"));
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const [ready, setReady] = useState(false);
+  const [webgl, setWebgl] = useState(true);
   const [hint, setHint] = useState(true);
   const interacting = useViewer((s) => s.interacting);
 
@@ -19,6 +21,7 @@ function Home() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       useViewer.setState({ autoRotate: false });
     }
+    setWebgl(hasWebGL());
     setReady(true);
   }, []);
 
@@ -54,12 +57,20 @@ function Home() {
         aria-label="3D view of the Halo Three lamp. Drag to orbit, pinch or scroll to zoom."
         onPointerDown={() => setHint(false)}
       >
-        {ready ? (
-          <StageBoundary>
-            <Stage />
-          </StageBoundary>
+        {webgl ? (
+          ready ? (
+            <StageBoundary>
+              <Suspense fallback={<StagePlaceholder />}>
+                <Stage />
+              </Suspense>
+            </StageBoundary>
+          ) : (
+            <StagePlaceholder />
+          )
         ) : (
-          <StagePlaceholder />
+          <div className="stage-fallback">
+            <p>This screen can’t draw the lamp.</p>
+          </div>
         )}
         <p className={hint ? "hint" : "hint is-gone"}>
           <span className="hint-narrow">Drag to orbit · Pinch to zoom</span>
@@ -266,6 +277,15 @@ function StageTools() {
       </button>
     </div>
   );
+}
+
+function hasWebGL() {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
 }
 
 function StagePlaceholder() {
